@@ -310,6 +310,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const malawi = { south: -17.2, north: -9.3, west: 32.6, east: 36 };
     let map = null;
     let marker = null;
+    const nameInput = document.getElementById('location');
+    const findButton = picker.querySelector('[data-picker-find]');
+    const dialog = picker.querySelector('[data-picker-dialog]');
+    const matches = picker.querySelector('[data-picker-matches]');
+    const matchList = picker.querySelector('[data-picker-match-list]');
+    let lastOfferedName = nameInput.value.trim().toLowerCase();
+    let latestSearch = 0;
+
+    // Any manual choice wins over a lookup that is still running.
+    function cancelSearch() {
+      latestSearch += 1;
+      findButton.disabled = false;
+      matches.hidden = true;
+    }
 
     function describe(latitude, longitude) {
       const insideMalawi = latitude >= malawi.south && latitude <= malawi.north
@@ -339,6 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       marker.on('dragend', () => {
         const point = marker.getLatLng().wrap();
+        cancelSearch();
         setLocation(point.lat, point.lng);
       });
     }
@@ -378,6 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
       map.setView([-13.25, 34.3], 6);
       map.on('click', (event) => {
         const point = event.latlng.wrap();
+        cancelSearch();
         setLocation(point.lat, point.lng);
       });
       syncFromInputs();
@@ -386,10 +402,119 @@ document.addEventListener('DOMContentLoaded', () => {
       status.textContent = 'The map could not load. You can still use your location or type the coordinates.';
     });
 
-    latitudeInput.addEventListener('change', syncFromInputs);
-    longitudeInput.addEventListener('change', syncFromInputs);
+    [latitudeInput, longitudeInput].forEach((input) => {
+      input.addEventListener('change', () => {
+        cancelSearch();
+        syncFromInputs();
+      });
+    });
+
+    function showPlace(place) {
+      setLocation(place.latitude, place.longitude);
+      map?.setView([place.latitude, place.longitude], 13);
+      status.textContent = `Pinned: ${place.name}. Please check it and drag the pin if it needs adjusting.`;
+    }
+
+    function showMatches(places) {
+      matches.hidden = places.length < 2;
+      matchList.replaceChildren(...places.map((place) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn--ghost btn--sm';
+        button.textContent = place.name;
+        button.addEventListener('click', () => showPlace(place));
+        return button;
+      }));
+    }
+
+    async function findPlace(name) {
+      cancelSearch();
+      const search = latestSearch;
+      findButton.disabled = true;
+      status.textContent = `Looking for ${name}...`;
+
+      try {
+        const response = await fetch(`/api/geocode?${new URLSearchParams({ q: name })}`, {
+          headers: { Accept: 'application/json' },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Place search failed with ${response.status}`);
+        }
+
+        const { places } = await response.json();
+
+        if (search !== latestSearch) {
+          return;
+        }
+
+        if (!places.length) {
+          status.textContent = `We could not find ${name} in Malawi. Try a nearby town or lake, or tap the map.${marker ? ' Your existing pin has not moved.' : ''}`;
+          return;
+        }
+
+        showPlace(places[0]);
+        showMatches(places);
+      } catch (error) {
+        if (search === latestSearch) {
+          status.textContent = 'Place search is not available right now. Please tap the map instead.';
+        }
+      } finally {
+        if (search === latestSearch) {
+          findButton.disabled = false;
+        }
+      }
+    }
+
+    // Explains the lookup first; nothing is sent unless the writer agrees.
+    function offerSearch() {
+      const name = nameInput.value.trim();
+      lastOfferedName = name.toLowerCase();
+
+      if (dialog.open || typeof dialog.showModal !== 'function') {
+        return;
+      }
+
+      dialog.querySelector('[data-picker-dialog-name]').textContent = name;
+      dialog.querySelector('[data-picker-dialog-replace]').hidden = !(latitudeInput.value && longitudeInput.value);
+      dialog.showModal();
+    }
+
+    function offerIfNameChanged() {
+      const name = nameInput.value.trim();
+
+      if (name.length >= 2 && name.toLowerCase() !== lastOfferedName) {
+        offerSearch();
+      }
+    }
+
+    nameInput.addEventListener('change', offerIfNameChanged);
+    nameInput.addEventListener('keydown', (event) => {
+      // Enter should look the place up, not publish a half-finished story.
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        offerIfNameChanged();
+      }
+    });
+
+    findButton.addEventListener('click', () => {
+      if (nameInput.value.trim().length < 2) {
+        status.textContent = 'Enter the location name above first.';
+        nameInput.focus();
+        return;
+      }
+
+      offerSearch();
+    });
+
+    dialog.querySelector('[data-picker-dialog-confirm]').addEventListener('click', () => {
+      dialog.close();
+      findPlace(nameInput.value.trim());
+    });
+    dialog.querySelector('[data-picker-dialog-cancel]').addEventListener('click', () => dialog.close());
 
     picker.querySelector('[data-picker-clear]').addEventListener('click', () => {
+      cancelSearch();
       latitudeInput.value = '';
       longitudeInput.value = '';
       removeMarker();
@@ -402,6 +527,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      cancelSearch();
       locateButton.disabled = true;
       status.textContent = 'Getting your location...';
 

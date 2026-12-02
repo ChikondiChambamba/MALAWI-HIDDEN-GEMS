@@ -21,13 +21,29 @@
 
   <fieldset class="location-picker" data-location-picker>
     <legend class="field__label">Pin the place on the map <small>optional</small></legend>
-    <p class="field__hint">Tap the map where the place is, then drag the pin to fine-tune it. Readers will see this exact spot and can get directions to it, so please don't pin a private home.</p>
+    <p class="field__hint">Enter the location name above and we can find it for you, or tap the map where the place is. Then drag the pin to fine-tune it. Readers will see this exact spot and can get directions to it, so please don't pin a private home.</p>
     <div class="location-picker__map" data-picker-map role="region" aria-label="Map for choosing the location"></div>
     <div class="btn-row">
+      <button type="button" class="btn btn--ghost btn--sm" data-picker-find>Find by place name</button>
       <button type="button" class="btn btn--ghost btn--sm" data-picker-locate>I'm here now: use my location</button>
       <button type="button" class="btn btn--ghost btn--sm" data-picker-clear>Remove pin</button>
     </div>
     <p class="field__hint" data-picker-status aria-live="polite"></p>
+    <div class="location-picker__matches" data-picker-matches hidden>
+      <p class="field__hint">Not the right place? Try one of these, or drag the pin:</p>
+      <div class="btn-row" data-picker-match-list></div>
+    </div>
+    <dialog class="dialog" data-picker-dialog aria-labelledby="find-place-title">
+      <p class="eyebrow">Map pin</p>
+      <h2 id="find-place-title" class="display-md gap-top-sm">Find this place for you?</h2>
+      <p class="gap-top-md">We'll look up <strong data-picker-dialog-name></strong> on OpenStreetMap and drop a pin there. Only the place name is sent.</p>
+      <p class="gap-top-sm" data-picker-dialog-replace hidden><strong>This will move the pin you already placed.</strong></p>
+      <p class="gap-top-sm">Readers will see the pin once you publish. You can drag it or remove it first.</p>
+      <div class="btn-row gap-top-lg">
+        <button type="button" class="btn btn--primary" data-picker-dialog-confirm>Find it and drop the pin</button>
+        <button type="button" class="btn btn--ghost" data-picker-dialog-cancel>Not now</button>
+      </div>
+    </dialog>
     <div class="form-grid">
       <div class="field">
         <label for="latitude" class="field__label">Latitude</label>

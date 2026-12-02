@@ -22,6 +22,8 @@ const {
   buildPostStructuredData,
 } = require('../utils/seo');
 
+const { findPlaces } = require('../utils/geocoder');
+
 const POSTS_PER_PAGE = 10;
 
 const POST_FORM_LOCALS = {
@@ -465,7 +467,22 @@ async function listDestinationsApi(req, res) {
   });
 }
 
+async function geocodeApi(req, res) {
+  const name = sanitizePlainText(req.query.q, 120);
+
+  if (name.length < 2) {
+    return res.status(400).json({ error: 'Enter a place name to search for.' });
+  }
+
+  try {
+    return res.json({ places: await findPlaces(name) });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.message });
+  }
+}
+
 module.exports = {
+  geocodeApi,
   renderListingPage,
   renderPostForm,
   listPosts,

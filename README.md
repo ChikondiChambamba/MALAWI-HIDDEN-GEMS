@@ -4,6 +4,7 @@ Malawi Hidden Gems is a production-oriented tourism discovery platform built wit
 
 ## Features
 
+- Place-name lookup (OpenStreetMap Nominatim) that drops the pin after the writer confirms; set `GEOCODER_USER_AGENT` in production
 - Tap-to-pin location picker when writing a story, with directions for readers
 - Cover photo plus up to 5 extra photos per story, shrunk in the browser before upload
 - Anonymous post publishing with private editor-token cookies stored as `HttpOnly`

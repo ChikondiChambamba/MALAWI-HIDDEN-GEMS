@@ -80,6 +80,7 @@ const env = {
   sessionSecret: required('SESSION_SECRET'),
   adminPasswordHash: required('ADMIN_PASSWORD_HASH'),
   siteUrl: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
+  geocoderUserAgent: process.env.GEOCODER_USER_AGENT || 'travel-story-place-search/1.0',
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',

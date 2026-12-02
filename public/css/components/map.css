@@ -137,3 +137,23 @@
   background: radial-gradient(circle, #fffaf0 0 28%, var(--red) 30%);
   transform: rotate(-45deg);
 }
+
+.location-picker__matches {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  padding: clamp(1.4rem, 4vw, 2rem);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 7px 7px 0 var(--green);
+  overflow-wrap: anywhere;
+}
+
+.dialog::backdrop {
+  background: rgba(21, 18, 14, 0.6);
+}
