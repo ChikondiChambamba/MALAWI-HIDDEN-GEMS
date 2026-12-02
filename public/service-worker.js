@@ -1,4 +1,4 @@
-const VERSION = 'mhg-v8';
+const VERSION = 'mhg-v9';
 const SHELL_CACHE = `${VERSION}-shell`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;

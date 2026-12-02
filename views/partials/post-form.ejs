@@ -48,11 +48,12 @@
       </figure>
     <% } %>
     <div class="file-drop">
-      <input type="file" id="image" name="image" accept=".jpg,.jpeg,.png,.gif,.webp,.avif,image/jpeg,image/png,image/gif,image/webp,image/avif">
+      <input type="file" id="image" name="image" data-max-bytes="<%= maxUploadSizeBytes %>" accept=".jpg,.jpeg,.png,.gif,.webp,.avif,image/jpeg,image/png,image/gif,image/webp,image/avif">
       <% if (typeof currentImageUrl !== 'undefined' && currentImageUrl) { %>
         <p class="field__hint">Leave this empty to keep the current image.</p>
       <% } %>
     </div>
+    <p class="field__hint" data-cover-status aria-live="polite"></p>
     <figure class="image-frame" id="imagePreview" hidden>
       <img src="" alt="Preview of the selected image" id="imagePreviewTag">
     </figure>
@@ -60,7 +61,7 @@
 
   <% const savedPhotos = typeof existingPhotos !== 'undefined' && existingPhotos ? existingPhotos : []; %>
   <div class="field" data-photo-picker data-max-photos="<%= maxPhotos %>" data-max-bytes="<%= maxUploadSizeBytes %>">
-    <label for="photos" class="field__label">More photos <small>up to <%= maxPhotos %>, <%= Math.round(maxUploadSizeBytes / (1024 * 1024)) %> MB each</small></label>
+    <label for="photos" class="field__label">More photos <small>up to <%= maxPhotos %>, large photos are shrunk for you</small></label>
     <% if (savedPhotos.length) { %>
       <ul class="photo-grid">
         <% savedPhotos.forEach((photo, index) => { %>

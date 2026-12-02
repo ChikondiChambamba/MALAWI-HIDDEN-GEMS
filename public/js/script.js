@@ -55,36 +55,119 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const MAX_PHOTO_SIDE = 1600;
+
+  // Re-encodes a photo as a smaller JPEG so phone photos fit the upload limit and
+  // send quickly on slow connections. Falls back to the original file if the
+  // browser cannot decode it; the server still validates and optimises everything.
+  async function shrinkPhoto(file) {
+    let bitmap = null;
+
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise((resolve) => {
+        canvas.toBlob(resolve, 'image/jpeg', 0.85);
+      });
+
+      if (!blob || blob.type !== 'image/jpeg' || blob.size >= file.size) {
+        return file;
+      }
+
+      return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.jpg`, {
+        type: 'image/jpeg',
+        lastModified: file.lastModified,
+      });
+    } catch (error) {
+      return file;
+    } finally {
+      bitmap?.close();
+    }
+  }
+
+  function setInputFiles(input, files) {
+    const transfer = new DataTransfer();
+    files.forEach((file) => transfer.items.add(file));
+    input.files = transfer.files;
+  }
+
+  const formatMegabytes = (bytes) => `${Math.round(bytes / (1024 * 1024))} MB`;
+  const PREPARING_MESSAGE = 'Your photos are still being prepared. Please try again in a moment.';
+
   function wireImagePreview() {
     const imageInput = document.getElementById('image');
     const imagePreview = document.getElementById('imagePreview');
     const imagePreviewTag = document.getElementById('imagePreviewTag');
-    const fileName = document.querySelector('[data-file-name]');
+    const status = document.querySelector('[data-cover-status]');
     let currentObjectUrl = null;
+    let latestSelection = 0;
 
-    if (!imageInput || !imagePreview || !imagePreviewTag) {
+    if (!imageInput || !imagePreview || !imagePreviewTag || !status) {
       return;
     }
 
-    imageInput.addEventListener('change', (event) => {
-      const [file] = event.target.files;
+    const maxBytes = Number(imageInput.dataset.maxBytes);
 
+    function showPreview(file) {
       if (currentObjectUrl) {
         URL.revokeObjectURL(currentObjectUrl);
         currentObjectUrl = null;
       }
 
+      imagePreview.hidden = !file;
+
       if (!file) {
-        imagePreview.hidden = true;
         imagePreviewTag.removeAttribute('src');
-        if (fileName) fileName.textContent = 'No file chosen';
         return;
       }
 
       currentObjectUrl = URL.createObjectURL(file);
       imagePreviewTag.src = currentObjectUrl;
-      imagePreview.hidden = false;
-      if (fileName) fileName.textContent = file.name;
+    }
+
+    imageInput.addEventListener('change', async () => {
+      const [original] = imageInput.files;
+      latestSelection += 1;
+      const selection = latestSelection;
+
+      status.textContent = '';
+      imageInput.setCustomValidity('');
+      showPreview(null);
+
+      if (!original) {
+        return;
+      }
+
+      status.textContent = 'Preparing photo...';
+      imageInput.setCustomValidity(PREPARING_MESSAGE);
+      const file = await shrinkPhoto(original);
+
+      // A newer choice was made while this one was being prepared.
+      if (selection !== latestSelection) {
+        return;
+      }
+
+      imageInput.setCustomValidity('');
+
+      if (file.size > maxBytes) {
+        setInputFiles(imageInput, []);
+        status.textContent = `That photo is over ${formatMegabytes(maxBytes)} and could not be shrunk. Please choose another.`;
+        return;
+      }
+
+      setInputFiles(imageInput, [file]);
+      status.textContent = '';
+      showPreview(file);
     });
   }
 
@@ -353,13 +436,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const maxBytes = Number(picker.dataset.maxBytes);
     let files = [];
     let objectUrls = [];
+    let pendingBatches = 0;
+    let queue = Promise.resolve();
+    let batchMessages = [];
+    // Remembers which original each prepared photo came from, to spot repeats.
+    const sourceKeys = new WeakMap();
 
+    const keyFor = (file) => `${file.name}|${file.size}|${file.lastModified}`;
     const slotsForNewPhotos = () => maxPhotos - removals.filter((box) => !box.checked).length;
 
+    function updateValidity() {
+      if (pendingBatches) {
+        input.setCustomValidity(PREPARING_MESSAGE);
+        return;
+      }
+
+      input.setCustomValidity(files.length > slotsForNewPhotos()
+        ? `A story can have up to ${maxPhotos} extra photos.`
+        : '');
+    }
+
     function render() {
-      const transfer = new DataTransfer();
-      files.forEach((file) => transfer.items.add(file));
-      input.files = transfer.files;
+      setInputFiles(input, files);
 
       objectUrls.forEach((url) => URL.revokeObjectURL(url));
       objectUrls = files.map((file) => URL.createObjectURL(file));
@@ -385,32 +483,57 @@ document.addEventListener('DOMContentLoaded', () => {
         return item;
       }));
 
-      input.setCustomValidity(files.length > slotsForNewPhotos()
-        ? `A story can have up to ${maxPhotos} extra photos.`
-        : '');
+      updateValidity();
+    }
+
+    async function addPhotos(chosen) {
+      const messages = [];
+
+      // One at a time: decoding several large photos at once can exhaust a phone.
+      for (const original of chosen) {
+        const key = keyFor(original);
+
+        if (files.some((file) => sourceKeys.get(file) === key)) {
+          continue;
+        }
+
+        if (files.length >= slotsForNewPhotos()) {
+          messages.push(`Only ${maxPhotos} extra photos are allowed, so some were left out.`);
+          break;
+        }
+
+        const file = await shrinkPhoto(original);
+
+        if (file.size > maxBytes) {
+          messages.push(`${original.name} is over ${formatMegabytes(maxBytes)} and could not be shrunk, so it was skipped.`);
+          continue;
+        }
+
+        sourceKeys.set(file, key);
+        files = [...files, file];
+      }
+
+      return messages.join(' ');
     }
 
     input.addEventListener('change', () => {
-      const messages = [];
       const chosen = [...input.files];
-      const smallEnough = chosen.filter((file) => file.size <= maxBytes);
-      const isDuplicate = (file) => files.some((entry) => (
-        entry.name === file.name && entry.size === file.size && entry.lastModified === file.lastModified
-      ));
-      const combined = [...files, ...smallEnough.filter((file) => !isDuplicate(file))];
 
-      if (smallEnough.length < chosen.length) {
-        messages.push(`Photos over ${Math.round(maxBytes / (1024 * 1024))} MB were skipped.`);
-      }
+      pendingBatches += 1;
+      updateValidity();
+      status.textContent = 'Preparing photos...';
 
-      files = combined.slice(0, Math.max(0, slotsForNewPhotos()));
+      queue = queue.then(() => addPhotos(chosen)).then((message) => {
+        pendingBatches -= 1;
+        batchMessages.push(message);
 
-      if (files.length < combined.length) {
-        messages.push(`Only ${maxPhotos} extra photos are allowed, so some were left out.`);
-      }
+        if (!pendingBatches) {
+          status.textContent = [...new Set(batchMessages.filter(Boolean))].join(' ');
+          batchMessages = [];
+        }
 
-      status.textContent = messages.join(' ');
-      render();
+        render();
+      });
     });
 
     removals.forEach((box) => box.addEventListener('change', render));
