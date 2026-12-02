@@ -1,4 +1,4 @@
-const VERSION = 'mhg-v9';
+const VERSION = 'mhg-v11';
 const SHELL_CACHE = `${VERSION}-shell`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
@@ -106,6 +106,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   const requestUrl = new URL(request.url);
+
+  // Browser extensions make chrome-extension:// requests, which cannot be cached.
+  if (!['http:', 'https:'].includes(requestUrl.protocol)) {
+    return;
+  }
 
   if (request.mode === 'navigate') {
     if (requestUrl.origin === self.location.origin && UNCACHEABLE_PAGE.test(requestUrl.pathname)) {
