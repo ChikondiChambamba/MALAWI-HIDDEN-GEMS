@@ -37,6 +37,7 @@ jest.mock('../utils/fileManager', () => ({
 
 const app = require('../config/app');
 const Post = require('../models/postModel');
+const { uploadImageIfProvided, removeImageIfManagedUpload } = require('../utils/fileManager');
 
 function buildPost(overrides = {}) {
   return {
@@ -58,6 +59,7 @@ function buildPost(overrides = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  uploadImageIfProvided.mockResolvedValue(null);
   Post.getAllTags.mockResolvedValue([
     { id: 1, name: 'Beach', slug: 'beach' },
     { id: 2, name: 'Adventure', slug: 'adventure' },
@@ -255,6 +257,110 @@ describe('Malawi Hidden Gems routes', () => {
     expect(response.status).toBe(200);
     expect(response.text).not.toContain('Map and directions');
     expect(response.text).not.toContain('leaflet.js');
+  });
+
+  test('the story form offers a map picker and extra photos', async () => {
+    const response = await request(app).get('/posts/new');
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain('data-location-picker');
+    expect(response.text).toContain('leaflet.js');
+    expect(response.text).toMatch(/name="photos" multiple/);
+  });
+
+  test('POST /posts saves the cover, extra photos and location', async () => {
+    uploadImageIfProvided.mockImplementation(async (file) => (file
+      ? { url: `https://res.cloudinary.com/${file.originalname}`, publicId: file.originalname }
+      : null));
+    Post.createPost.mockResolvedValue({ id: 8, editorToken: 'token-8' });
+
+    const response = await request(app)
+      .post('/posts')
+      .field('title', 'Cape Maclear')
+      .field('content', 'Lovely.')
+      .field('latitude', '-14.02')
+      .field('longitude', '34.84')
+      .attach('image', Buffer.from('x'), 'cover.jpg')
+      .attach('photos', Buffer.from('x'), 'one.jpg')
+      .attach('photos', Buffer.from('x'), 'two.jpg');
+
+    expect(response.status).toBe(302);
+    expect(Post.createPost).toHaveBeenCalledWith(expect.objectContaining({
+      latitude: -14.02,
+      longitude: 34.84,
+      imagePublicId: 'cover.jpg',
+      photos: [
+        expect.objectContaining({ publicId: 'one.jpg' }),
+        expect.objectContaining({ publicId: 'two.jpg' }),
+      ],
+    }));
+  });
+
+  test('POST /posts cleans up finished uploads when one photo fails', async () => {
+    uploadImageIfProvided.mockImplementation(async (file) => {
+      if (!file) return null;
+      if (file.originalname === 'bad.jpg') throw Object.assign(new Error('Bad photo'), { statusCode: 400 });
+      return { url: 'https://res.cloudinary.com/x', publicId: file.originalname };
+    });
+
+    const response = await request(app)
+      .post('/posts')
+      .field('title', 'Cape Maclear')
+      .field('content', 'Lovely.')
+      .attach('photos', Buffer.from('x'), 'good.jpg')
+      .attach('photos', Buffer.from('x'), 'bad.jpg');
+
+    expect(response.status).toBe(400);
+    expect(Post.createPost).not.toHaveBeenCalled();
+    expect(removeImageIfManagedUpload).toHaveBeenCalledWith('good.jpg');
+  });
+
+  test('POST /posts rejects more than five extra photos with a clear message', async () => {
+    const pending = request(app).post('/posts').field('title', 'T').field('content', 'C');
+    for (let i = 0; i < 6; i += 1) pending.attach('photos', Buffer.from('x'), `${i}.jpg`);
+    const response = await pending;
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain('up to 5 extra photos');
+  });
+
+  test('editing removes only photos that belong to the story and enforces the limit', async () => {
+    const images = [1, 2, 3, 4, 5].map((id) => ({
+      id, imagePath: `https://res.cloudinary.com/${id}`, imagePublicId: `photo-${id}`, position: id - 1,
+    }));
+    Post.validateEditorToken.mockResolvedValue(true);
+    Post.getPostById.mockResolvedValue(buildPost({ images }));
+    uploadImageIfProvided.mockImplementation(async (file) => (file
+      ? { url: 'https://res.cloudinary.com/new', publicId: 'new' }
+      : null));
+    const edit = () => request(app)
+      .put('/posts/1')
+      .set('Cookie', 'mhg_editor_1=correct-token')
+      .field('title', 'T')
+      .field('content', 'C')
+      .attach('photos', Buffer.from('x'), 'new.jpg');
+
+    const tooMany = await edit();
+    expect(tooMany.status).toBe(400);
+    expect(Post.updatePost).not.toHaveBeenCalled();
+
+    const response = await edit().field('removePhotoIds', '2').field('removePhotoIds', '999');
+    expect(response.status).toBe(302);
+    expect(Post.updatePost).toHaveBeenCalledWith('1', expect.objectContaining({
+      removePhotoIds: [2],
+      nextPhotoPosition: 5,
+    }));
+    expect(removeImageIfManagedUpload.mock.calls).toEqual([['photo-2']]);
+  });
+
+  test('the edit form keeps the current tags ticked', async () => {
+    Post.validateEditorToken.mockResolvedValue(true);
+    Post.getPostById.mockResolvedValue(buildPost());
+
+    const response = await request(app).get('/posts/1/edit').set('Cookie', 'mhg_editor_1=correct-token');
+
+    expect(response.text).toMatch(/value="beach" checked/);
+    expect(response.text).not.toMatch(/value="adventure" checked/);
   });
 
   test('GET /admin/dashboard redirects anonymous visitors to the login page', async () => {

@@ -4,6 +4,8 @@ Malawi Hidden Gems is a production-oriented tourism discovery platform built wit
 
 ## Features
 
+- Tap-to-pin location picker when writing a story, with directions for readers
+- Cover photo plus up to 5 extra photos per story
 - Anonymous post publishing with private editor-token cookies stored as `HttpOnly`
 - Prisma ORM data layer with schema-based relationships, seeding, and cleaner model access
 - Token-protected edit and delete routes for post owners

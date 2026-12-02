@@ -18,6 +18,7 @@
         submitLabel: 'Save changes',
         cancelHref: '/posts/' + post.id,
         currentImageUrl: post.imagePath && post.imagePath !== 'default.jpg' ? post.imageUrl : null,
+        existingPhotos: post.images,
       }) %>
     </div>
   </div>

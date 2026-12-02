@@ -210,6 +210,212 @@ document.addEventListener('DOMContentLoaded', () => {
     map.setView([latitude, longitude], 10);
   }
 
+  // Keeps the map pin and the latitude/longitude inputs in sync. The inputs are
+  // what gets submitted, so the form still works if the map cannot load.
+  function wireLocationPicker() {
+    const picker = document.querySelector('[data-location-picker]');
+
+    if (!picker) {
+      return;
+    }
+
+    const mapElement = picker.querySelector('[data-picker-map]');
+    const status = picker.querySelector('[data-picker-status]');
+    const locateButton = picker.querySelector('[data-picker-locate]');
+    const latitudeInput = picker.querySelector('[name="latitude"]');
+    const longitudeInput = picker.querySelector('[name="longitude"]');
+    const malawi = { south: -17.2, north: -9.3, west: 32.6, east: 36 };
+    let map = null;
+    let marker = null;
+
+    function describe(latitude, longitude) {
+      const insideMalawi = latitude >= malawi.south && latitude <= malawi.north
+        && longitude >= malawi.west && longitude <= malawi.east;
+
+      status.textContent = insideMalawi
+        ? 'Location pinned. Drag the pin if it needs adjusting.'
+        : 'This pin looks like it is outside Malawi. Please check it.';
+    }
+
+    function drawMarker(latitude, longitude) {
+      if (!map) {
+        return;
+      }
+
+      if (marker) {
+        marker.setLatLng([latitude, longitude]);
+        return;
+      }
+
+      marker = window.L.marker([latitude, longitude], {
+        draggable: true,
+        autoPan: true,
+        title: 'Story location',
+        icon: window.L.divIcon({ className: 'gem-pin', iconSize: [30, 30], iconAnchor: [15, 34] }),
+      }).addTo(map);
+
+      marker.on('dragend', () => {
+        const point = marker.getLatLng().wrap();
+        setLocation(point.lat, point.lng);
+      });
+    }
+
+    function setLocation(latitude, longitude) {
+      latitudeInput.value = latitude.toFixed(6);
+      longitudeInput.value = longitude.toFixed(6);
+      drawMarker(latitude, longitude);
+      describe(latitude, longitude);
+    }
+
+    function removeMarker() {
+      if (marker) {
+        marker.remove();
+        marker = null;
+      }
+    }
+
+    function syncFromInputs() {
+      const latitude = Number.parseFloat(latitudeInput.value);
+      const longitude = Number.parseFloat(longitudeInput.value);
+
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        removeMarker();
+        status.textContent = '';
+        return;
+      }
+
+      drawMarker(latitude, longitude);
+      describe(latitude, longitude);
+      map?.setView([latitude, longitude], Math.max(map.getZoom(), 12));
+    }
+
+    loadLeaflet().then((L) => {
+      map = createMap(L, mapElement);
+      map.setView([-13.25, 34.3], 6);
+      map.on('click', (event) => {
+        const point = event.latlng.wrap();
+        setLocation(point.lat, point.lng);
+      });
+      syncFromInputs();
+    }).catch(() => {
+      mapElement.hidden = true;
+      status.textContent = 'The map could not load. You can still use your location or type the coordinates.';
+    });
+
+    latitudeInput.addEventListener('change', syncFromInputs);
+    longitudeInput.addEventListener('change', syncFromInputs);
+
+    picker.querySelector('[data-picker-clear]').addEventListener('click', () => {
+      latitudeInput.value = '';
+      longitudeInput.value = '';
+      removeMarker();
+      status.textContent = 'No location will be shared.';
+    });
+
+    locateButton.addEventListener('click', () => {
+      if (!('geolocation' in navigator)) {
+        status.textContent = 'Your browser cannot read your current location.';
+        return;
+      }
+
+      locateButton.disabled = true;
+      status.textContent = 'Getting your location...';
+
+      navigator.geolocation.getCurrentPosition((position) => {
+        const { latitude, longitude } = position.coords;
+        locateButton.disabled = false;
+        setLocation(latitude, longitude);
+        map?.setView([latitude, longitude], 15);
+      }, () => {
+        locateButton.disabled = false;
+        status.textContent = 'We could not get your location. Tap the map instead.';
+      }, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+      });
+    });
+  }
+
+  // Lets people add photos in several goes and remove one before publishing.
+  function wirePhotoPicker() {
+    const picker = document.querySelector('[data-photo-picker]');
+
+    if (!picker) {
+      return;
+    }
+
+    const input = picker.querySelector('input[type="file"]');
+    const previews = picker.querySelector('[data-photo-previews]');
+    const status = picker.querySelector('[data-photo-status]');
+    const removals = [...picker.querySelectorAll('[name="removePhotoIds"]')];
+    const maxPhotos = Number(picker.dataset.maxPhotos);
+    const maxBytes = Number(picker.dataset.maxBytes);
+    let files = [];
+    let objectUrls = [];
+
+    const slotsForNewPhotos = () => maxPhotos - removals.filter((box) => !box.checked).length;
+
+    function render() {
+      const transfer = new DataTransfer();
+      files.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls = files.map((file) => URL.createObjectURL(file));
+      previews.hidden = !files.length;
+      previews.replaceChildren(...files.map((file, index) => {
+        const item = document.createElement('li');
+        const image = document.createElement('img');
+        const button = document.createElement('button');
+
+        item.className = 'photo-thumb';
+        image.src = objectUrls[index];
+        image.alt = file.name;
+        button.type = 'button';
+        button.className = 'photo-thumb__remove';
+        button.textContent = 'Remove';
+        button.setAttribute('aria-label', `Remove ${file.name}`);
+        button.addEventListener('click', () => {
+          files = files.filter((entry) => entry !== file);
+          status.textContent = '';
+          render();
+        });
+        item.append(image, button);
+        return item;
+      }));
+
+      input.setCustomValidity(files.length > slotsForNewPhotos()
+        ? `A story can have up to ${maxPhotos} extra photos.`
+        : '');
+    }
+
+    input.addEventListener('change', () => {
+      const messages = [];
+      const chosen = [...input.files];
+      const smallEnough = chosen.filter((file) => file.size <= maxBytes);
+      const isDuplicate = (file) => files.some((entry) => (
+        entry.name === file.name && entry.size === file.size && entry.lastModified === file.lastModified
+      ));
+      const combined = [...files, ...smallEnough.filter((file) => !isDuplicate(file))];
+
+      if (smallEnough.length < chosen.length) {
+        messages.push(`Photos over ${Math.round(maxBytes / (1024 * 1024))} MB were skipped.`);
+      }
+
+      files = combined.slice(0, Math.max(0, slotsForNewPhotos()));
+
+      if (files.length < combined.length) {
+        messages.push(`Only ${maxPhotos} extra photos are allowed, so some were left out.`);
+      }
+
+      status.textContent = messages.join(' ');
+      render();
+    });
+
+    removals.forEach((box) => box.addEventListener('change', render));
+  }
+
   function buildOpenStreetMapDirectionsUrl(origin, destination) {
     const params = new URLSearchParams({
       engine: 'fossgis_osrm_car',
@@ -308,6 +514,8 @@ document.addEventListener('DOMContentLoaded', () => {
   wireDeleteConfirmation();
   wireTextareas();
   wireImagePreview();
+  wireLocationPicker();
+  wirePhotoPicker();
   wireMaps();
   wireDirections();
 });

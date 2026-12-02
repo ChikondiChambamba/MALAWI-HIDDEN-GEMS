@@ -37,6 +37,21 @@
     <div class="prose">
       <%- post.formattedContent %>
     </div>
+
+    <% if (post.images.length) { %>
+      <section class="gallery" aria-labelledby="gallery-title">
+        <h2 id="gallery-title" class="display-md">Photos from this visit</h2>
+        <ul class="gallery__grid">
+          <% post.images.forEach((image, index) => { %>
+            <li>
+              <a href="<%= image.imageUrl %>" target="_blank" rel="noopener noreferrer">
+                <img src="<%= image.imageUrl %>" alt="<%= post.title %>, photo <%= index + 1 %> of <%= post.images.length %>" loading="lazy">
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+    <% } %>
   </article>
 
   <aside class="story-aside">

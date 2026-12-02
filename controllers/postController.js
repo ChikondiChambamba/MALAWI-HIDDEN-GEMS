@@ -7,6 +7,8 @@ const {
   calculateReadTime,
   resolveImageUrl,
 } = require('../utils/postFormatter');
+const env = require('../config/env');
+const { MAX_EXTRA_PHOTOS } = require('../config/upload');
 const { sanitizePlainText } = require('../utils/text');
 const { uploadImageIfProvided, removeImageIfManagedUpload } = require('../utils/fileManager');
 const {
@@ -21,6 +23,40 @@ const {
 } = require('../utils/seo');
 
 const POSTS_PER_PAGE = 10;
+
+const POST_FORM_LOCALS = {
+  needsLeaflet: true,
+  maxPhotos: MAX_EXTRA_PHOTOS,
+  maxUploadSizeBytes: env.maxUploadSizeBytes,
+};
+
+function removeUploads(publicIds) {
+  return Promise.all(publicIds.filter(Boolean).map((id) => removeImageIfManagedUpload(id)));
+}
+
+// Uploads the cover and extra photos together. If any fails, the ones that
+// succeeded are removed again so nothing is orphaned on Cloudinary.
+async function uploadStoryImages(req) {
+  const coverFile = req.files?.image?.[0];
+  const photoFiles = req.files?.photos || [];
+  const results = await Promise.allSettled(
+    [coverFile, ...photoFiles].map((file) => uploadImageIfProvided(file))
+  );
+  const failure = results.find((result) => result.status === 'rejected');
+
+  if (failure) {
+    await removeUploads(results.map((result) => result.value?.publicId));
+    throw failure.reason;
+  }
+
+  const [cover, ...photos] = results.map((result) => result.value);
+  return { cover, photos: photos.filter(Boolean) };
+}
+
+function parseRemovePhotoIds(value, existingImages) {
+  const requestedIds = [].concat(value ?? []).map(Number);
+  return existingImages.map((image) => image.id).filter((id) => requestedIds.includes(id));
+}
 
 function requestExpectsJson(req) {
   const acceptHeader = req.get('accept') || '';
@@ -40,6 +76,10 @@ function buildPostDetail(post) {
   return {
     ...post,
     imageUrl: resolveImageUrl(post.imagePath),
+    images: (post.images || []).map((image) => ({
+      ...image,
+      imageUrl: resolveImageUrl(image.imagePath),
+    })),
     formattedContent: formatPostContent(post.content),
     readTime: calculateReadTime(post.content),
   };
@@ -144,6 +184,7 @@ async function renderPostForm(req, res) {
   const tags = await Post.getAllTags();
 
   res.render('create', {
+    ...POST_FORM_LOCALS,
     title: 'Share a Hidden Gem | Malawi Hidden Gems',
     pageDescription: 'Create a new Malawi Hidden Gems travel story.',
     seo: buildSeoMeta({
@@ -207,12 +248,13 @@ async function showPost(req, res) {
 }
 
 async function createPost(req, res) {
-  const form = buildPostFormData(req.body, req.file);
+  const form = buildPostFormData(req.body);
   const validation = validatePostPayload(form);
   const tags = await Post.getAllTags();
 
   if (!validation.isValid) {
     return res.status(400).render('create', {
+      ...POST_FORM_LOCALS,
       title: 'Share a Hidden Gem | Malawi Hidden Gems',
       pageDescription: 'Create a new Malawi Hidden Gems travel story.',
       seo: buildSeoMeta({
@@ -228,10 +270,10 @@ async function createPost(req, res) {
     });
   }
 
-  let uploadedImage = null;
+  let uploads = { cover: null, photos: [] };
 
   try {
-    uploadedImage = await uploadImageIfProvided(req.file);
+    uploads = await uploadStoryImages(req);
 
     const newPost = await Post.createPost({
       title: form.title,
@@ -240,8 +282,9 @@ async function createPost(req, res) {
       latitude: form.latitude,
       longitude: form.longitude,
       content: form.content,
-      imagePath: uploadedImage ? uploadedImage.url : 'default.jpg',
-      imagePublicId: uploadedImage ? uploadedImage.publicId : null,
+      imagePath: uploads.cover ? uploads.cover.url : 'default.jpg',
+      imagePublicId: uploads.cover ? uploads.cover.publicId : null,
+      photos: uploads.photos,
       tagSlugs: form.tagSlugs,
     });
 
@@ -261,9 +304,7 @@ async function createPost(req, res) {
 
     return res.redirect(`/posts/${newPost.id}`);
   } catch (error) {
-    if (uploadedImage && uploadedImage.publicId) {
-      await removeImageIfManagedUpload(uploadedImage.publicId);
-    }
+    await removeUploads([uploads.cover, ...uploads.photos].map((image) => image?.publicId));
 
     throw error;
   }
@@ -281,6 +322,7 @@ async function renderEditForm(req, res) {
   const tags = await Post.getAllTags();
 
   res.render('edit', {
+    ...POST_FORM_LOCALS,
     title: `Edit ${post.title} | Malawi Hidden Gems`,
     pageDescription: `Update the travel story "${post.title}" on Malawi Hidden Gems.`,
     seo: buildSeoMeta({
@@ -305,12 +347,26 @@ async function updatePost(req, res) {
     throw error;
   }
 
-  const form = buildPostFormData(req.body, req.file, existingPost);
-  const validation = validatePostPayload(form);
+  const form = buildPostFormData(req.body, null, existingPost);
+  const existingImages = existingPost.images || [];
+  const removePhotoIds = parseRemovePhotoIds(req.body.removePhotoIds, existingImages);
+  const photoTotal = existingImages.length - removePhotoIds.length + (req.files?.photos?.length || 0);
+  let validation = validatePostPayload(form);
+
+  form.removePhotoIds = removePhotoIds;
+
+  if (validation.isValid && photoTotal > MAX_EXTRA_PHOTOS) {
+    validation = {
+      isValid: false,
+      message: `A story can have up to ${MAX_EXTRA_PHOTOS} extra photos. Remove some or add fewer.`,
+    };
+  }
+
   const tags = await Post.getAllTags();
 
   if (!validation.isValid) {
     return res.status(400).render('edit', {
+      ...POST_FORM_LOCALS,
       title: `Edit ${existingPost.title} | Malawi Hidden Gems`,
       pageDescription: `Update the travel story "${existingPost.title}" on Malawi Hidden Gems.`,
       seo: buildSeoMeta({
@@ -330,10 +386,10 @@ async function updatePost(req, res) {
     });
   }
 
-  let uploadedImage = null;
+  let uploads = { cover: null, photos: [] };
 
   try {
-    uploadedImage = await uploadImageIfProvided(req.file);
+    uploads = await uploadStoryImages(req);
 
     await Post.updatePost(req.params.id, {
       title: form.title,
@@ -342,14 +398,20 @@ async function updatePost(req, res) {
       latitude: form.latitude,
       longitude: form.longitude,
       content: form.content,
-      imagePath: uploadedImage ? uploadedImage.url : existingPost.imagePath,
-      imagePublicId: uploadedImage ? uploadedImage.publicId : existingPost.imagePublicId,
+      imagePath: uploads.cover ? uploads.cover.url : existingPost.imagePath,
+      imagePublicId: uploads.cover ? uploads.cover.publicId : existingPost.imagePublicId,
+      photos: uploads.photos,
+      removePhotoIds,
+      nextPhotoPosition: Math.max(-1, ...existingImages.map((image) => image.position)) + 1,
       tagSlugs: form.tagSlugs,
     });
 
-    if (uploadedImage && existingPost.imagePublicId) {
-      await removeImageIfManagedUpload(existingPost.imagePublicId);
-    }
+    await removeUploads([
+      uploads.cover ? existingPost.imagePublicId : null,
+      ...existingImages
+        .filter((image) => removePhotoIds.includes(image.id))
+        .map((image) => image.imagePublicId),
+    ]);
 
     if (requestExpectsJson(req)) {
       return res.status(200).json({
@@ -360,9 +422,7 @@ async function updatePost(req, res) {
 
     return res.redirect(`/posts/${req.params.id}`);
   } catch (error) {
-    if (uploadedImage && uploadedImage.publicId) {
-      await removeImageIfManagedUpload(uploadedImage.publicId);
-    }
+    await removeUploads([uploads.cover, ...uploads.photos].map((image) => image?.publicId));
 
     throw error;
   }
@@ -380,9 +440,8 @@ async function deletePost(req, res) {
   await Post.deletePost(req.params.id);
   clearEditorTokenCookie(req, res, req.params.id);
 
-  if (existingPost.imagePublicId) {
-    await removeImageIfManagedUpload(existingPost.imagePublicId);
-  }
+  await removeUploads([existingPost, ...(existingPost.images || [])]
+    .map((image) => image.imagePublicId));
 
   if (requestExpectsJson(req)) {
     return res.status(200).json({

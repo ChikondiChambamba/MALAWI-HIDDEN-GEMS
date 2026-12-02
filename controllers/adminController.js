@@ -91,9 +91,8 @@ async function deletePost(req, res) {
   await Post.deletePost(req.params.id);
   clearEditorTokenCookie(req, res, req.params.id);
 
-  if (post.imagePublicId) {
-    await removeImageIfManagedUpload(post.imagePublicId);
-  }
+  await Promise.all([post, ...(post.images || [])]
+    .map((image) => removeImageIfManagedUpload(image.imagePublicId)));
 
   res.redirect('/admin/dashboard');
 }

@@ -1,5 +1,6 @@
 const multer = require('multer');
 const env = require('../config/env');
+const { MAX_EXTRA_PHOTOS } = require('../config/upload');
 
 function errorHandler(error, req, res, next) {
   if (res.headersSent) {
@@ -15,6 +16,14 @@ function errorHandler(error, req, res, next) {
       title: 'Upload error',
       pageDescription: 'There was a problem with the uploaded image.',
       message: `Image uploads must be ${uploadLimitMb} MB or smaller.`,
+    });
+  }
+
+  if (error instanceof multer.MulterError && error.code === 'LIMIT_UNEXPECTED_FILE') {
+    return res.status(400).render('error', {
+      title: 'Upload error',
+      pageDescription: 'There was a problem with the uploaded images.',
+      message: `You can add one cover photo and up to ${MAX_EXTRA_PHOTOS} extra photos. Please go back and choose fewer.`,
     });
   }
 

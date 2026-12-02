@@ -1,7 +1,7 @@
 const express = require('express');
 
 const postController = require('../controllers/postController');
-const { upload } = require('../config/upload');
+const { uploadPostImages } = require('../config/upload');
 const { asyncHandler } = require('../middleware/asyncHandler');
 const { rateLimit } = require('../middleware/rateLimit');
 const { requireEditorToken } = require('../middleware/requireEditorToken');
@@ -16,8 +16,8 @@ router.get('/create', asyncHandler(postController.renderPostForm));
 router.get('/posts/new', asyncHandler(postController.renderPostForm));
 router.get('/posts/:id', asyncHandler(postController.showPost));
 router.get('/posts/:id/edit', asyncHandler(requireEditorToken), asyncHandler(postController.renderEditForm));
-router.post('/posts', writeLimiter, upload.single('image'), asyncHandler(postController.createPost));
-router.put('/posts/:id', writeLimiter, upload.single('image'), asyncHandler(requireEditorToken), asyncHandler(postController.updatePost));
+router.post('/posts', writeLimiter, uploadPostImages, asyncHandler(postController.createPost));
+router.put('/posts/:id', writeLimiter, uploadPostImages, asyncHandler(requireEditorToken), asyncHandler(postController.updatePost));
 router.delete('/posts/:id', writeLimiter, asyncHandler(requireEditorToken), asyncHandler(postController.deletePost));
 
 module.exports = router;

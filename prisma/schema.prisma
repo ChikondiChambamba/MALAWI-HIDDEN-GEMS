@@ -22,11 +22,26 @@ model Post {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   postTags      PostTag[]
+  images        PostImage[]
 
   @@index([createdAt(sort: Desc)])
   @@index([featured, featuredUntil])
   @@index([location])
   @@map("posts")
+}
+
+// Extra photos for a story. The cover photo stays on Post.imagePath.
+model PostImage {
+  id            Int      @id @default(autoincrement())
+  postId        Int      @map("post_id")
+  imagePath     String   @map("image_path") @db.VarChar(500)
+  imagePublicId String?  @map("image_public_id") @db.VarChar(255)
+  position      Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at")
+  post          Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, position])
+  @@map("post_images")
 }
 
 model Contact {

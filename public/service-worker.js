@@ -1,4 +1,4 @@
-const VERSION = 'mhg-v7';
+const VERSION = 'mhg-v8';
 const SHELL_CACHE = `${VERSION}-shell`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
@@ -18,6 +18,7 @@ const CSS_FILES = [
   '/css/components/pagination.css',
   '/css/components/forms.css',
   '/css/components/map.css',
+  '/css/components/photos.css',
   '/css/layout/header.css',
   '/css/layout/footer.css',
   '/css/pages/home.css',

@@ -7,7 +7,7 @@ function normalizeTagSlugs(value) {
 
   return [...new Set(
     rawValues
-      .map((entry) => sanitizePlainText(entry, 120).toLowerCase())
+      .map((entry) => sanitizePlainText(entry?.slug ?? entry, 120).toLowerCase())
       .filter(Boolean)
   )];
 }

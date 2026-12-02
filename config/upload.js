@@ -33,6 +33,16 @@ const upload = multer({
   },
 });
 
+const MAX_EXTRA_PHOTOS = 5;
+
+// One cover photo plus a handful of extra photos per story.
+const uploadPostImages = upload.fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'photos', maxCount: MAX_EXTRA_PHOTOS },
+]);
+
 module.exports = {
+  MAX_EXTRA_PHOTOS,
+  uploadPostImages,
   upload,
 };

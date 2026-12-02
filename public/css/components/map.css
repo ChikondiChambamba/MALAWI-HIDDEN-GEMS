@@ -103,3 +103,37 @@
   font-weight: 800;
   text-decoration: none;
 }
+
+/* Location picker in the story form */
+.location-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.location-picker legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.location-picker__map {
+  height: 340px;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  cursor: crosshair;
+}
+
+.gem-pin::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid var(--ink);
+  border-radius: 50% 50% 50% 0;
+  background: radial-gradient(circle, #fffaf0 0 28%, var(--red) 30%);
+  transform: rotate(-45deg);
+}

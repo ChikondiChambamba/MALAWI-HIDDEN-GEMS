@@ -1,0 +1,83 @@
+/* Photo thumbnails in the story form and the gallery on story pages. */
+
+.photo-grid,
+.gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-thumb {
+  overflow: hidden;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.photo-thumb img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.photo-thumb__remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--red);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.photo-thumb__remove:hover {
+  background: var(--red-soft);
+}
+
+.photo-thumb__remove input {
+  accent-color: var(--red);
+}
+
+.photo-thumb:has(input:checked) {
+  border-color: var(--red);
+}
+
+.photo-thumb:has(input:checked) img {
+  opacity: 0.35;
+}
+
+.gallery {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0 clamp(1.4rem, 4vw, 3rem) clamp(2rem, 4vw, 3rem);
+}
+
+.gallery__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+
+.gallery__grid a {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.gallery__grid img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: transform 400ms var(--ease);
+}
+
+.gallery__grid a:hover img {
+  transform: scale(1.05);
+}

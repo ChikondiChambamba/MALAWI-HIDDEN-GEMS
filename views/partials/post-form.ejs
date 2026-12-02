@@ -1,6 +1,7 @@
 <%#
   Shared by create.ejs and edit.ejs.
-  Expects: form, tags, action, submitLabel, cancelHref, and optionally currentImageUrl.
+  Expects: form, tags, action, submitLabel, cancelHref, maxPhotos, maxUploadSizeBytes,
+  and optionally currentImageUrl and existingPhotos.
 %>
 <form action="<%= action %>" method="POST" enctype="multipart/form-data" class="form">
   <div class="form-grid">
@@ -16,19 +17,31 @@
       <label for="location" class="field__label">Location in Malawi</label>
       <input type="text" id="location" name="location" value="<%= form.location %>" maxlength="120" placeholder="Cape Maclear, Mulanje, Zomba..." class="input">
     </div>
-    <div class="field">
-      <label for="latitude" class="field__label">Latitude <small>optional</small></label>
-      <input type="number" step="any" min="-90" max="90" id="latitude" name="latitude" value="<%= form.latitude ?? '' %>" placeholder="-13.9626" class="input">
-    </div>
-    <div class="field">
-      <label for="longitude" class="field__label">Longitude <small>optional</small></label>
-      <input type="number" step="any" min="-180" max="180" id="longitude" name="longitude" value="<%= form.longitude ?? '' %>" placeholder="34.8389" class="input">
-    </div>
-    <p class="field__hint field--full">Add both coordinates to place your story on the map and give readers directions. Leave both blank to skip.</p>
   </div>
 
+  <fieldset class="location-picker" data-location-picker>
+    <legend class="field__label">Pin the place on the map <small>optional</small></legend>
+    <p class="field__hint">Tap the map where the place is, then drag the pin to fine-tune it. Readers will see this exact spot and can get directions to it, so please don't pin a private home.</p>
+    <div class="location-picker__map" data-picker-map role="region" aria-label="Map for choosing the location"></div>
+    <div class="btn-row">
+      <button type="button" class="btn btn--ghost btn--sm" data-picker-locate>I'm here now: use my location</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-picker-clear>Remove pin</button>
+    </div>
+    <p class="field__hint" data-picker-status aria-live="polite"></p>
+    <div class="form-grid">
+      <div class="field">
+        <label for="latitude" class="field__label">Latitude</label>
+        <input type="number" step="any" min="-90" max="90" id="latitude" name="latitude" value="<%= form.latitude ?? '' %>" placeholder="-13.9626" class="input">
+      </div>
+      <div class="field">
+        <label for="longitude" class="field__label">Longitude</label>
+        <input type="number" step="any" min="-180" max="180" id="longitude" name="longitude" value="<%= form.longitude ?? '' %>" placeholder="34.8389" class="input">
+      </div>
+    </div>
+  </fieldset>
+
   <div class="field">
-    <label for="image" class="field__label">Destination image <small>JPG, PNG, GIF, WEBP or AVIF</small></label>
+    <label for="image" class="field__label">Cover photo <small>JPG, PNG, GIF, WEBP or AVIF</small></label>
     <% if (typeof currentImageUrl !== 'undefined' && currentImageUrl) { %>
       <figure class="image-frame">
         <img src="<%= currentImageUrl %>" alt="Current story image" loading="lazy">
@@ -43,6 +56,30 @@
     <figure class="image-frame" id="imagePreview" hidden>
       <img src="" alt="Preview of the selected image" id="imagePreviewTag">
     </figure>
+  </div>
+
+  <% const savedPhotos = typeof existingPhotos !== 'undefined' && existingPhotos ? existingPhotos : []; %>
+  <div class="field" data-photo-picker data-max-photos="<%= maxPhotos %>" data-max-bytes="<%= maxUploadSizeBytes %>">
+    <label for="photos" class="field__label">More photos <small>up to <%= maxPhotos %>, <%= Math.round(maxUploadSizeBytes / (1024 * 1024)) %> MB each</small></label>
+    <% if (savedPhotos.length) { %>
+      <ul class="photo-grid">
+        <% savedPhotos.forEach((photo, index) => { %>
+          <li class="photo-thumb">
+            <img src="<%= photo.imageUrl %>" alt="Saved photo <%= index + 1 %>" loading="lazy">
+            <label class="photo-thumb__remove">
+              <input type="checkbox" name="removePhotoIds" value="<%= photo.id %>" <%= (form.removePhotoIds || []).includes(photo.id) ? 'checked' : '' %>>
+              Remove<span class="sr-only"> saved photo <%= index + 1 %></span>
+            </label>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <div class="file-drop">
+      <input type="file" id="photos" name="photos" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.avif,image/jpeg,image/png,image/gif,image/webp,image/avif">
+      <p class="field__hint">Show the view, the road in, the food, the entrance: anything that helps people recognise the place.</p>
+    </div>
+    <p class="field__hint" data-photo-status aria-live="polite"></p>
+    <ul class="photo-grid" data-photo-previews hidden></ul>
   </div>
 
   <div class="field">

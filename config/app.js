@@ -34,7 +34,15 @@ app.use(helmet({
       styleSrc: ["'self'", 'fonts.googleapis.com', 'unpkg.com'],
       imgSrc: ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com', 'https://tile.openstreetmap.org', 'unpkg.com'],
       fontSrc: ["'self'", 'fonts.gstatic.com'],
-      connectSrc: ["'self'"],
+      // The service worker re-fetches these, and its fetches are governed by connect-src.
+      connectSrc: [
+        "'self'",
+        'https://unpkg.com',
+        'https://fonts.googleapis.com',
+        'https://fonts.gstatic.com',
+        'https://res.cloudinary.com',
+        'https://tile.openstreetmap.org',
+      ],
       workerSrc: ["'self'"],
       manifestSrc: ["'self'"],
       objectSrc: ["'none'"],

@@ -11,6 +11,31 @@ const POSTS_INCLUDE = {
   },
 };
 
+// Only the single-story view needs the photo gallery; listings use the cover.
+const POST_DETAIL_INCLUDE = {
+  ...POSTS_INCLUDE,
+  images: {
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+  },
+};
+
+function mapImage(image) {
+  return {
+    id: image.id,
+    imagePath: image.imagePath,
+    imagePublicId: image.imagePublicId,
+    position: image.position,
+  };
+}
+
+function buildImageWrites(images = [], startPosition = 0) {
+  return images.map((image, index) => ({
+    imagePath: image.url,
+    imagePublicId: image.publicId || null,
+    position: startPosition + index,
+  }));
+}
+
 function mapTag(tag) {
   return {
     id: tag.id,
@@ -43,6 +68,7 @@ function mapPost(post) {
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
     tags,
+    images: (post.images || []).map(mapImage),
   };
 }
 
@@ -157,7 +183,7 @@ async function getPostById(id) {
     where: {
       id: Number(id),
     },
-    include: POSTS_INCLUDE,
+    include: POST_DETAIL_INCLUDE,
   });
 
   return mapPost(post);
@@ -233,6 +259,11 @@ async function createPost(post) {
             create: buildTagWrites(tags),
           }
         : undefined,
+      images: post.photos?.length
+        ? {
+            create: buildImageWrites(post.photos),
+          }
+        : undefined,
     },
   });
 
@@ -265,6 +296,11 @@ async function updatePost(id, post) {
               create: buildTagWrites(tags),
             }
           : {}),
+      },
+      images: {
+        // Nested deleteMany only ever touches photos belonging to this post.
+        deleteMany: { id: { in: post.removePhotoIds || [] } },
+        create: buildImageWrites(post.photos, post.nextPhotoPosition || 0),
       },
     },
   });

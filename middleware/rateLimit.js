@@ -1,6 +1,7 @@
-const buckets = new Map();
-
 function rateLimit({ windowMs, maxRequests }) {
+  // One set of counters per limiter, so posting stories never locks out admin login.
+  const buckets = new Map();
+
   return function rateLimitMiddleware(req, res, next) {
     const key = req.ip || req.headers['x-forwarded-for'] || 'unknown';
     const now = Date.now();
