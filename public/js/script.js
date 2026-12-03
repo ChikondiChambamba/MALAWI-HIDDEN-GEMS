@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function wireDeleteConfirmation() {
     document.querySelectorAll('.delete-form').forEach((form) => {
       form.addEventListener('submit', (event) => {
-        if (!window.confirm('Are you sure you want to delete this story? This cannot be undone.')) {
+        if (!window.confirm(form.dataset.confirm || 'Are you sure you want to delete this story? This cannot be undone.')) {
           event.preventDefault();
         }
       });

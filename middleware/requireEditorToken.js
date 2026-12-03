@@ -19,6 +19,7 @@ async function requireEditorToken(req, res, next) {
   }
 
   req.editorToken = editorToken;
+  res.setHeader('Cache-Control', 'no-store');
   next();
 }
 

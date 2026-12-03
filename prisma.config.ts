@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
 
 function buildDatabaseUrl() {
   if (process.env.DATABASE_URL) {
@@ -12,12 +12,15 @@ function buildDatabaseUrl() {
   const port = process.env.DB_PORT || '3306';
   const database = process.env.DB_NAME || '';
 
+  // "prisma generate" runs at build time, often before database settings exist.
   if (!user || !database) {
-    return env('DATABASE_URL');
+    return undefined;
   }
 
   return `mysql://${user}:${password}@${host}:${port}/${database}`;
 }
+
+const databaseUrl = buildDatabaseUrl();
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -25,7 +28,5 @@ export default defineConfig({
     path: 'prisma/migrations',
     seed: 'node prisma/seed.js',
   },
-  datasource: {
-    url: buildDatabaseUrl(),
-  },
+  ...(databaseUrl ? { datasource: { url: databaseUrl } } : {}),
 });

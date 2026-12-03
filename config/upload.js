@@ -18,6 +18,8 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: env.maxUploadSizeBytes,
+    fieldSize: 200 * 1024,
+    fields: 60,
   },
   fileFilter(req, file, callback) {
     const extension = path.extname(file.originalname).toLowerCase();

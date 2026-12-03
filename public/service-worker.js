@@ -1,4 +1,4 @@
-const VERSION = 'mhg-v11';
+const VERSION = 'mhg-v12';
 const SHELL_CACHE = `${VERSION}-shell`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
@@ -61,6 +61,25 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Browsers limit how much a site may store, so drop the oldest entries.
+const MAX_ENTRIES = { [PAGE_CACHE]: 60, [IMAGE_CACHE]: 150 };
+
+async function store(cacheName, request, response) {
+  try {
+    const cache = await caches.open(cacheName);
+    await cache.put(request, response);
+
+    if (MAX_ENTRIES[cacheName]) {
+      const keys = await cache.keys();
+      await Promise.all(keys
+        .slice(0, Math.max(0, keys.length - MAX_ENTRIES[cacheName]))
+        .map((key) => cache.delete(key)));
+    }
+  } catch (error) {
+    // Storage is full or blocked. The page still works, just not offline.
+  }
+}
+
 async function networkFirst(request, cacheName, { offlineFallback = false } = {}) {
   const cache = await caches.open(cacheName);
 
@@ -68,7 +87,7 @@ async function networkFirst(request, cacheName, { offlineFallback = false } = {}
     const response = await fetch(request);
 
     if (response && response.ok) {
-      cache.put(request, response.clone());
+      store(cacheName, request, response.clone());
     }
 
     return response;
@@ -89,7 +108,7 @@ async function staleWhileRevalidate(request, cacheName) {
   const networkPromise = fetch(request)
     .then((response) => {
       if (response && (response.ok || response.type === 'opaque')) {
-        cache.put(request, response.clone());
+        store(cacheName, request, response.clone());
       }
       return response;
     })

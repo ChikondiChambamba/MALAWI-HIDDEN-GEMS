@@ -24,13 +24,16 @@ Malawi Hidden Gems is a production-oriented tourism discovery platform built wit
 - Helmet-powered security headers with a tailored Content Security Policy
 - Password-protected admin dashboard with session-based authentication
 - Hidden Gem of the Week featuring with automatic expiry after 7 days
+- Contact messages readable in the admin area
+- Spam trap, cross-site form blocking and rate limiting
+- `/healthz`, `/robots.txt` and `/sitemap.xml`
 - Jest and Supertest coverage for core post and admin flows
 
 ## Tech Stack
 
 ### Backend
 
-- Node.js 18+
+- Node.js 22.12+
 - Express.js
 - MySQL 8+
 - Prisma ORM
@@ -85,7 +88,7 @@ DB_PORT=3306
 DB_USER=your_mysql_user
 DB_PASSWORD=your_mysql_password
 DB_NAME=malawi_hidden_gems
-DATABASE_URL=mysql://your_mysql_user:your_mysql_password@127.0.0.1:3306/malawi_hidden_gems
+DB_SSL=false
 MAX_UPLOAD_SIZE_BYTES=5242880
 SESSION_SECRET=replace_with_a_long_random_secret
 ADMIN_PASSWORD_HASH=your_bcrypt_hash_here
@@ -103,6 +106,32 @@ CLOUDINARY_FOLDER=malawi-hidden-gems
 4. Run `npm run init-db` to generate Prisma Client, push the schema, and seed default tags.
 5. Start the app with `npm run dev` or `npm start`.
 6. Run `npm test` to execute the Jest suite.
+
+## Deploying
+
+Run **one instance** of the app behind HTTPS with a MySQL 8 database. Rate limits are kept in memory, so several instances would each count separately.
+
+| Setting | Value |
+| --- | --- |
+| Build command | `npm ci && npm run build` |
+| Start command | `npm run start:prod` (applies database migrations, then starts) |
+| Health check path | `/healthz` |
+
+Set these variables on the host, never in the repository:
+
+- `NODE_ENV=production`
+- `DATABASE_URL`, or the `DB_` values
+- `SESSION_SECRET`: random, at least 32 characters
+- `ADMIN_PASSWORD_HASH`: a bcrypt hash, see `.env.example`
+- `SITE_URL`: the public `https://` address (Railway and Render addresses are detected automatically)
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: without them, stories with photos are rejected
+- `GEOCODER_USER_AGENT`: identifies the site to OpenStreetMap place search
+
+The app refuses to start in production when the session secret, admin hash or site address is missing or unsafe, and says which one.
+
+Migrations expect an empty database. One created earlier with `npm run init-db` has no migration history and must be baselined first with `npx prisma migrate resolve`.
+
+Turn on automatic database backups with your host.
 
 ## Contributor Guide
 

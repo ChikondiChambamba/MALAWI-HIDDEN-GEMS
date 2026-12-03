@@ -35,6 +35,7 @@
       <% } %>
 
       <form action="/contact" method="POST" class="form">
+        <%- include('partials/honeypot') %>
         <div class="form-grid">
           <div class="field">
             <label for="name" class="field__label">Your name</label>

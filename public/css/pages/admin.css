@@ -59,6 +59,11 @@
   color: var(--green);
 }
 
+.admin-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 640px) {
   .admin-row {
       grid-template-columns: 220px 1fr;

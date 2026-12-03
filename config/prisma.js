@@ -11,6 +11,8 @@ const adapter = globalForPrisma.prismaAdapter || new PrismaMariaDb({
   password: env.dbPassword,
   database: env.dbName,
   connectionLimit: 10,
+  // DB_SSL=true encrypts the connection; use it when the database is on another network.
+  ...(env.dbSsl ? { ssl: true } : {}),
   allowPublicKeyRetrieval: true,
 });
 

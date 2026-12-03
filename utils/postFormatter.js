@@ -1,5 +1,8 @@
 const { sanitizePlainText, sanitizeRichText, stripMarkup } = require('./text');
 
+// The posts.content column is MySQL TEXT, which holds 65,535 bytes.
+const MAX_CONTENT_BYTES = 65535;
+
 function normalizeTagSlugs(value) {
   const rawValues = Array.isArray(value)
     ? value
@@ -47,7 +50,7 @@ function buildPostFormData(source = {}, file = null, fallback = {}) {
     location: sanitizePlainText(location, 120),
     latitude: normalizeCoordinate(source.latitude, fallback.latitude ?? null),
     longitude: normalizeCoordinate(source.longitude, fallback.longitude ?? null),
-    content: sanitizeRichText(content, 25000),
+    content: sanitizeRichText(content),
     imagePath: source.imagePath || fallback.imagePath || 'default.jpg',
     tagSlugs: normalizeTagSlugs(source.tagSlugs || source.tags || fallback.tagSlugs || []),
     imageFile: file || null,
@@ -59,6 +62,13 @@ function validatePostPayload(post) {
     return {
       isValid: false,
       message: 'Title and story content are required.',
+    };
+  }
+
+  if (Buffer.byteLength(post.content) > MAX_CONTENT_BYTES) {
+    return {
+      isValid: false,
+      message: 'Your story is too long. Please shorten it and try again.',
     };
   }
 
@@ -96,13 +106,13 @@ function buildExcerpt(content = '', maxLength = 150) {
 }
 
 function formatPostContent(content = '') {
-  const sanitizedContent = sanitizeRichText(content, 25000);
+  const sanitizedContent = sanitizeRichText(content);
 
   if (!sanitizedContent) {
     return '';
   }
 
-  if (/<\/?(p|ul|li|br|a|b|i|em|strong)\b/i.test(sanitizedContent)) {
+  if (/<\/?(p|ul|li|br)\b/i.test(sanitizedContent)) {
     return sanitizedContent;
   }
 

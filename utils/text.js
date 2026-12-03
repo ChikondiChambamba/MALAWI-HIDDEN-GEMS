@@ -31,7 +31,9 @@ function decodeEntities(value = '') {
         ? Number.parseInt(entity.slice(2), 16)
         : Number.parseInt(entity.slice(1), 10);
 
-      return Number.isFinite(codePoint) && codePoint > 0 && codePoint <= 0x10ffff
+      const isSurrogate = codePoint >= 0xd800 && codePoint <= 0xdfff;
+
+      return Number.isFinite(codePoint) && codePoint > 0 && codePoint <= 0x10ffff && !isSurrogate
         ? String.fromCodePoint(codePoint)
         : match;
     }
@@ -51,7 +53,15 @@ function sanitizePlainText(value, maxLength = 255) {
   })).replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
-function sanitizeRichText(value, maxLength = 20000) {
+// Plain text that keeps its line breaks. EJS escapes it on render.
+function sanitizeMultilineText(value, maxLength = 4000) {
+  return typeof value === 'string'
+    ? stripMarkup(value).replace(/\r\n?/g, '\n').trim().slice(0, maxLength)
+    : '';
+}
+
+// Never cut the result to a length: that could slice through a tag.
+function sanitizeRichText(value) {
   if (typeof value !== 'string') {
     return '';
   }
@@ -68,7 +78,7 @@ function sanitizeRichText(value, maxLength = 20000) {
         target: '_blank',
       }),
     },
-  }).trim().slice(0, maxLength);
+  }).replace(/\r\n?/g, '\n').trim();
 }
 
 function stripMarkup(value = '') {
@@ -88,6 +98,7 @@ function slugify(value = '') {
 module.exports = {
   decodeEntities,
   escapeHtml,
+  sanitizeMultilineText,
   sanitizePlainText,
   sanitizeRichText,
   stripMarkup,

@@ -55,6 +55,16 @@ model Contact {
   @@map("contacts")
 }
 
+// Admin sign-ins and "story just published" notices, so they survive deploys.
+model Session {
+  id        String   @id @db.VarChar(128)
+  data      String   @db.Text
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
 model Tag {
   id        Int       @id @default(autoincrement())
   name      String    @unique(map: "name") @db.VarChar(120)

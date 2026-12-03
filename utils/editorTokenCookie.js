@@ -28,7 +28,12 @@ function parseCookies(req) {
       const name = part.slice(0, separatorIndex).trim();
       const value = part.slice(separatorIndex + 1).trim();
 
-      cookies[name] = decodeURIComponent(value);
+      try {
+        cookies[name] = decodeURIComponent(value);
+      } catch (error) {
+        // Ignore malformed cookies instead of failing the whole page.
+      }
+
       return cookies;
     }, {});
 }

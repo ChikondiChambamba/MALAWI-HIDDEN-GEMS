@@ -12,6 +12,8 @@ async function startServer() {
 
     const shutdown = async (signal) => {
       console.log(`${signal} received. Shutting down gracefully...`);
+      // Do not let a slow connection hold up a deploy.
+      setTimeout(() => process.exit(1), 10000).unref();
       server.close(async () => {
         await disconnectPrisma();
         process.exit(0);

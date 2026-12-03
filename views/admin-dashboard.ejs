@@ -7,6 +7,7 @@
     <p class="lede">Feature a story on the homepage for seven days, or remove stories that break the guidelines.</p>
   </div>
   <div class="btn-row">
+    <a href="/admin/messages" class="btn btn--ghost">Messages</a>
     <a href="/posts" class="btn btn--ghost">Back to site</a>
     <form action="/admin/logout" method="POST">
       <button type="submit" class="btn btn--danger">Log out</button>
@@ -61,6 +62,7 @@
       </li>
     <% }) %>
   </ul>
+  <%- include('partials/pagination') %>
 <% } %>
 
 <%- include('partials/footer') %>

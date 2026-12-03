@@ -23,12 +23,12 @@
   <link rel="canonical" href="<%= (seo && seo.canonicalUrl) || currentUrl %>">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/images/logo.png">
-  <link rel="apple-touch-icon" href="/images/logo.png">
+  <link rel="apple-touch-icon" href="/images/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <% if (needsLeaflet) { %>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <% } %>
   <link rel="stylesheet" href="/css/style.css">
   <% if (seo && seo.noIndex) { %>
@@ -36,7 +36,7 @@
   <% } %>
   <% if (Array.isArray(structuredData)) { %>
     <% structuredData.forEach((item) => { %>
-      <script type="application/ld+json"><%- JSON.stringify(item).replace(/</g, '\u003c') %></script>
+      <script type="application/ld+json"><%- JSON.stringify(item).replace(/</g, '\\u003c') %></script>
     <% }) %>
   <% } %>
 </head>

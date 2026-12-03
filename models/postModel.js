@@ -72,17 +72,6 @@ function mapPost(post) {
   };
 }
 
-function normalizePagination(page = 1, pageSize = 10) {
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
-  const safePageSize = Math.max(1, Number.parseInt(pageSize, 10) || 10);
-
-  return {
-    page: safePage,
-    pageSize: safePageSize,
-    skip: (safePage - 1) * safePageSize,
-  };
-}
-
 function buildWhereClause(filters = {}) {
   const conditions = [];
 
@@ -190,44 +179,40 @@ async function getPostById(id) {
 }
 
 async function getPosts(options = {}) {
-  const { page, pageSize, skip } = normalizePagination(options.page, options.pageSize);
+  const pageSize = Math.max(1, Number.parseInt(options.pageSize, 10) || 10);
   const where = buildWhereClause(options);
-  const [totalPosts, posts] = await prisma.$transaction([
-    prisma.post.count({ where }),
-    prisma.post.findMany({
-      where,
-      include: POSTS_INCLUDE,
-      orderBy: [
-        {
-          featured: 'desc',
-        },
-        {
-          createdAt: 'desc',
-        },
-      ],
-      skip,
-      take: pageSize,
-    }),
-  ]);
+  const totalPosts = await prisma.post.count({ where });
+  const totalPages = Math.max(1, Math.ceil(totalPosts / pageSize));
+  // A page past the end shows the last one, not an empty list.
+  const page = Math.min(Math.max(1, Number.parseInt(options.page, 10) || 1), totalPages);
+  const posts = await prisma.post.findMany({
+    where,
+    include: POSTS_INCLUDE,
+    // The id breaks ties so a story never shows on two pages.
+    orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+  });
 
   return {
     posts: posts.map(mapPost),
     totalPosts,
     currentPage: page,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(totalPosts / pageSize)),
+    totalPages,
   };
 }
 
-async function getAllPosts() {
-  const posts = await prisma.post.findMany({
-    include: POSTS_INCLUDE,
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
+async function ping() {
+  await prisma.$queryRaw`SELECT 1`;
+}
 
-  return posts.map(mapPost);
+async function getSitemapEntries() {
+  return prisma.post.findMany({
+    select: { id: true, updatedAt: true },
+    orderBy: { id: 'desc' },
+    take: 45000,
+  });
 }
 
 async function getAllTags() {
@@ -439,7 +424,8 @@ async function getMapDestinations() {
 }
 
 module.exports = {
-  getAllPosts,
+  getSitemapEntries,
+  ping,
   getAllTags,
   getPostById,
   getPosts,

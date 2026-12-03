@@ -15,7 +15,6 @@ const request = require('supertest');
 jest.mock('../models/postModel', () => ({
   getAllTags: jest.fn(),
   getPosts: jest.fn(),
-  getAllPosts: jest.fn(),
   getPostById: jest.fn(),
   createPost: jest.fn(),
   updatePost: jest.fn(),

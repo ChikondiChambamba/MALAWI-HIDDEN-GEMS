@@ -1,5 +1,6 @@
 const Contact = require('../models/contactModel');
-const { sanitizePlainText, sanitizeRichText } = require('../utils/text');
+const { sanitizeMultilineText, sanitizePlainText } = require('../utils/text');
+const { looksLikeBot } = require('../utils/honeypot');
 const { buildSeoMeta } = require('../utils/seo');
 
 function renderContactForm(req, res) {
@@ -24,7 +25,7 @@ async function submitContactForm(req, res) {
   const form = {
     name: sanitizePlainText(req.body.name, 120),
     email: sanitizePlainText(req.body.email, 255),
-    message: sanitizeRichText(req.body.message, 4000),
+    message: sanitizeMultilineText(req.body.message, 4000),
   };
 
   if (!form.name || !form.email || !form.message) {
@@ -59,7 +60,10 @@ async function submitContactForm(req, res) {
     });
   }
 
-  await Contact.createContact(form);
+  // Bots get the normal reply so they do not learn to avoid the trap.
+  if (!looksLikeBot(req.body)) {
+    await Contact.createContact(form);
+  }
 
   res.render('contact', {
     title: 'Contact Malawi Hidden Gems',

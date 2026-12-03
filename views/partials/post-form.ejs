@@ -4,6 +4,7 @@
   and optionally currentImageUrl and existingPhotos.
 %>
 <form action="<%= action %>" method="POST" enctype="multipart/form-data" class="form">
+  <%- include('honeypot') %>
   <div class="form-grid">
     <div class="field field--full">
       <label for="title" class="field__label">Story title</label>
@@ -101,7 +102,7 @@
 
   <div class="field">
     <label for="content" class="field__label">Your story</label>
-    <textarea id="content" name="content" rows="8" required class="input" placeholder="What makes this place special? How do you get there? What should people know before they go?"><%= form.content %></textarea>
+    <textarea id="content" name="content" rows="8" maxlength="25000" required class="input" placeholder="What makes this place special? How do you get there? What should people know before they go?"><%= form.content %></textarea>
   </div>
 
   <% if (tags.length) { %>

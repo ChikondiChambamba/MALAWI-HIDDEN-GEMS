@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
+const Contact = require('../models/contactModel');
 const Post = require('../models/postModel');
 const {
   buildExcerpt,
@@ -9,6 +10,19 @@ const {
 const { removeImageIfManagedUpload } = require('../utils/fileManager');
 const { buildSeoMeta } = require('../utils/seo');
 const { clearEditorTokenCookie } = require('../utils/editorTokenCookie');
+
+const ADMIN_PAGE_SIZE = 20;
+
+function buildPagination(path, { currentPage, totalPages }) {
+  return {
+    currentPage,
+    totalPages,
+    hasPreviousPage: currentPage > 1,
+    hasNextPage: currentPage < totalPages,
+    previousPageUrl: `${path}?page=${currentPage - 1}`,
+    nextPageUrl: `${path}?page=${currentPage + 1}`,
+  };
+}
 
 function renderLogin(req, res) {
   if (req.session && req.session.isAdmin) {
@@ -47,6 +61,10 @@ async function login(req, res) {
     });
   }
 
+  // A fresh session id on sign-in, so an id planted beforehand is worthless.
+  await new Promise((resolve, reject) => {
+    req.session.regenerate((error) => (error ? reject(error) : resolve()));
+  });
   req.session.isAdmin = true;
   return res.redirect('/admin/dashboard');
 }
@@ -56,7 +74,7 @@ function redirectDashboard(req, res) {
 }
 
 async function dashboard(req, res) {
-  const posts = await Post.getAllPosts();
+  const listing = await Post.getPosts({ page: req.query.page, pageSize: ADMIN_PAGE_SIZE });
   const now = Date.now();
 
   res.render('admin-dashboard', {
@@ -69,7 +87,8 @@ async function dashboard(req, res) {
       image: '/images/logo.png',
       noIndex: true,
     }),
-    posts: posts.map((post) => ({
+    pagination: buildPagination('/admin/dashboard', listing),
+    posts: listing.posts.map((post) => ({
       ...post,
       imageUrl: resolveImageUrl(post.imagePath),
       excerpt: buildExcerpt(post.content, 110),
@@ -110,6 +129,31 @@ async function featurePost(req, res) {
   res.redirect('/admin/dashboard');
 }
 
+async function messages(req, res) {
+  const inbox = await Contact.getContacts({
+    page: Number.parseInt(req.query.page, 10) || 1,
+    pageSize: ADMIN_PAGE_SIZE,
+  });
+
+  res.render('admin-messages', {
+    title: 'Messages | Malawi Hidden Gems',
+    pageDescription: 'Messages sent through the contact form.',
+    seo: buildSeoMeta({
+      title: 'Messages | Malawi Hidden Gems',
+      description: 'Messages sent through the contact form.',
+      pathname: req.originalUrl,
+      noIndex: true,
+    }),
+    messages: inbox.messages,
+    pagination: buildPagination('/admin/messages', inbox),
+  });
+}
+
+async function deleteMessage(req, res) {
+  await Contact.deleteContact(req.params.id);
+  res.redirect('/admin/messages');
+}
+
 function logout(req, res, next) {
   req.session.destroy((error) => {
     if (error) {
@@ -129,5 +173,7 @@ module.exports = {
   dashboard,
   deletePost,
   featurePost,
+  messages,
+  deleteMessage,
   logout,
 };

@@ -8,6 +8,8 @@ const { cloudinary } = require('../config/cloudinary');
 
 const LOCAL_UPLOAD_DIR = path.join(__dirname, '..', 'public', 'images', 'uploads');
 const LOCAL_PREFIX = 'local:';
+// Stops a tiny file that unpacks into a gigantic image from exhausting memory.
+const MAX_INPUT_PIXELS = 100 * 1000 * 1000;
 
 // Development fallback so stories with photos work without a Cloudinary account.
 // Not used in production: most hosts wipe the local disk on every deploy.
@@ -34,7 +36,7 @@ async function uploadImageIfProvided(file) {
     throw error;
   }
 
-  const transformedBuffer = await sharp(file.buffer)
+  const transformedBuffer = await sharp(file.buffer, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .resize({
       width: 1200,

@@ -22,6 +22,7 @@ const {
   buildPostStructuredData,
 } = require('../utils/seo');
 
+const { looksLikeBot } = require('../utils/honeypot');
 const { findPlaces } = require('../utils/geocoder');
 
 const POSTS_PER_PAGE = 10;
@@ -250,6 +251,12 @@ async function showPost(req, res) {
 }
 
 async function createPost(req, res) {
+  if (looksLikeBot(req.body)) {
+    const error = new Error('Your story could not be published. Please go back and try again.');
+    error.statusCode = 400;
+    throw error;
+  }
+
   const form = buildPostFormData(req.body);
   const validation = validatePostPayload(form);
   const tags = await Post.getAllTags();
@@ -334,7 +341,11 @@ async function renderEditForm(req, res) {
       image: resolveImageUrl(post.imagePath),
       noIndex: true,
     }),
-    form: buildPostFormData(post, null, post),
+    form: {
+      ...buildPostFormData(post, null, post),
+      // Show "&" rather than the stored "&amp;", but leave escaped entities alone.
+      content: post.content.replace(/&amp;(?![#a-z0-9]+;)/gi, '&'),
+    },
     post: addEditorAccess(buildPostDetail(post), req),
     tags,
   });

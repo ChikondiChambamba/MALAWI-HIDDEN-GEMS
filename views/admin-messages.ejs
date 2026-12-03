@@ -1,0 +1,40 @@
+<%- include('partials/header') %>
+
+<div class="admin-head">
+  <div class="admin-head__text">
+    <p class="eyebrow">Dashboard</p>
+    <h1 class="display-lg">Messages from readers.</h1>
+    <p class="lede">Everything sent through the contact form, newest first.</p>
+  </div>
+  <div class="btn-row">
+    <a href="/admin/dashboard" class="btn btn--ghost">Back to stories</a>
+  </div>
+</div>
+
+<% if (!messages.length) { %>
+  <div class="empty-state gap-top-lg">
+    <p class="eyebrow">Empty</p>
+    <h2 class="display-md gap-top-md">No messages yet.</h2>
+  </div>
+<% } else { %>
+  <ul class="admin-list">
+    <% messages.forEach((message) => { %>
+      <li>
+        <article class="sheet admin-row__body">
+          <ul class="meta">
+            <li><a href="mailto:<%= message.email %>"><%= message.email %></a></li>
+            <li><time datetime="<%= message.createdAt.toISOString() %>"><%= message.createdAt.toDateString() %></time></li>
+          </ul>
+          <h2 class="admin-row__title"><%= message.name %></h2>
+          <p class="admin-message"><%= message.message %></p>
+          <form action="/admin/messages/<%= message.id %>/delete" method="POST" class="delete-form" data-confirm="Delete this message? This cannot be undone.">
+            <button type="submit" class="btn btn--danger btn--sm">Delete</button>
+          </form>
+        </article>
+      </li>
+    <% }) %>
+  </ul>
+  <%- include('partials/pagination') %>
+<% } %>
+
+<%- include('partials/footer') %>
