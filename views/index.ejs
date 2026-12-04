@@ -102,7 +102,7 @@
       <p class="eyebrow"><%= isHomePage ? 'Fresh arrivals' : 'Results' %></p>
       <h2 id="stories-title" class="display-lg"><%= isHomePage ? 'Latest hidden gems' : 'Matching destinations' %></h2>
     </div>
-    <p class="section-head__aside">Page <%= pagination.currentPage %> of <%= pagination.totalPages %></p>
+    <p class="section-head__aside"><%= pagination.totalPosts %> <%= pagination.totalPosts === 1 ? 'story' : 'stories' %></p>
   </div>
 
   <% if (!posts.length) { %>

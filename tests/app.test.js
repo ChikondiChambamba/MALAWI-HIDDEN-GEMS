@@ -106,7 +106,7 @@ describe('Malawi Hidden Gems routes', () => {
       posts: [buildPost()],
       totalPosts: 25,
       currentPage: 2,
-      pageSize: 10,
+      pageSize: 12,
       totalPages: 3,
     });
 
@@ -115,7 +115,7 @@ describe('Malawi Hidden Gems routes', () => {
     expect(response.status).toBe(200);
     expect(Post.getPosts).toHaveBeenCalledWith(expect.objectContaining({
       page: 2,
-      pageSize: 10,
+      pageSize: 12,
       searchQuery: '',
       tagSlug: '',
     }));
@@ -128,7 +128,7 @@ describe('Malawi Hidden Gems routes', () => {
       posts: [buildPost()],
       totalPosts: 1,
       currentPage: 1,
-      pageSize: 10,
+      pageSize: 12,
       totalPages: 1,
     });
 
@@ -137,7 +137,7 @@ describe('Malawi Hidden Gems routes', () => {
     expect(response.status).toBe(200);
     expect(Post.searchPosts).toHaveBeenCalledWith('lake', expect.objectContaining({
       page: 1,
-      pageSize: 10,
+      pageSize: 12,
       searchQuery: 'lake',
       tagSlug: '',
     }));

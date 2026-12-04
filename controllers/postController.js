@@ -25,7 +25,8 @@ const {
 const { looksLikeBot } = require('../utils/honeypot');
 const { findPlaces } = require('../utils/geocoder');
 
-const POSTS_PER_PAGE = 10;
+// 12 fills complete rows in both the two- and three-column grid.
+const POSTS_PER_PAGE = 12;
 
 const POST_FORM_LOCALS = {
   needsLeaflet: true,

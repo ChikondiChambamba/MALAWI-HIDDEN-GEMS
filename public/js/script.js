@@ -33,14 +33,100 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Listens on the document so stories loaded later get the same check.
   function wireDeleteConfirmation() {
-    document.querySelectorAll('.delete-form').forEach((form) => {
-      form.addEventListener('submit', (event) => {
-        if (!window.confirm(form.dataset.confirm || 'Are you sure you want to delete this story? This cannot be undone.')) {
-          event.preventDefault();
-        }
-      });
+    document.addEventListener('submit', (event) => {
+      const form = event.target.closest('.delete-form');
+
+      if (form && !window.confirm(form.dataset.confirm || 'Are you sure you want to delete this story? This cannot be undone.')) {
+        event.preventDefault();
+      }
     });
+  }
+
+  // Loads the next page of stories as the reader nears the end of the list, so
+  // nobody has to click "Next". The links stay in the HTML for search engines
+  // and for browsers without JavaScript.
+  function wireEndlessStories() {
+    const grid = document.querySelector('.story-grid');
+    const pagination = grid?.parentElement.querySelector('.pagination');
+
+    // Pages opened part-way through (?page=3) keep their normal links.
+    if (!grid || !pagination || pagination.querySelector('a[rel="prev"]') || !('IntersectionObserver' in window)) {
+      return;
+    }
+
+    let nextUrl = pagination.querySelector('a[rel="next"]')?.href;
+    let loading = false;
+    const footer = document.createElement('div');
+    const status = document.createElement('p');
+    const retry = document.createElement('button');
+
+    footer.className = 'endless';
+    status.className = 'endless__status';
+    status.setAttribute('aria-live', 'polite');
+    retry.type = 'button';
+    retry.className = 'btn btn--ghost';
+    retry.textContent = 'Try again';
+    retry.hidden = true;
+    footer.append(status, retry);
+    pagination.replaceWith(footer);
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        loadMore();
+      }
+    }, { rootMargin: '800px 0px' });
+
+    function finish() {
+      observer.disconnect();
+      status.textContent = grid.children.length > 1 ? "You've reached the end. That's every story so far." : '';
+    }
+
+    async function loadMore() {
+      if (loading || !nextUrl) {
+        return;
+      }
+
+      loading = true;
+      retry.hidden = true;
+      status.textContent = 'Loading more stories...';
+
+      try {
+        const response = await fetch(nextUrl, { headers: { Accept: 'text/html' } });
+
+        if (!response.ok) {
+          throw new Error(`Stories request failed with ${response.status}`);
+        }
+
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const shown = new Set([...grid.querySelectorAll('.story-card__title a')].map((link) => link.getAttribute('href')));
+        // Skip any story already on screen, e.g. if new ones were published meanwhile.
+        const items = [...page.querySelectorAll('.story-grid > li')]
+          .filter((item) => !shown.has(item.querySelector('.story-card__title a')?.getAttribute('href')));
+
+        grid.append(...items);
+        nextUrl = page.querySelector('.pagination a[rel="next"]')?.href;
+        status.textContent = '';
+
+        if (!nextUrl) {
+          finish();
+        }
+      } catch (error) {
+        status.textContent = 'More stories could not be loaded.';
+        retry.hidden = false;
+      } finally {
+        loading = false;
+      }
+    }
+
+    retry.addEventListener('click', loadMore);
+
+    if (nextUrl) {
+      observer.observe(footer);
+    } else {
+      finish();
+    }
   }
 
   function wireTextareas() {
@@ -761,6 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   registerServiceWorker();
   wireDeleteConfirmation();
+  wireEndlessStories();
   wireTextareas();
   wireImagePreview();
   wireLocationPicker();
